@@ -1,17 +1,33 @@
 'use client';
 
 import { useState } from 'react';
+import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS } from '../lib/api';
 
 export default function Home() {
   const [question, setQuestion] = useState('');
-  const [response1, setResponse1] = useState('');
-  const [response2, setResponse2] = useState('');
+  const [responses, setResponses] = useState<ComparisonResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [models, setModels] = useState<ModelSelection>({
+    withContextModel: 'llama-3.1-8b-instant',
+    withoutContextModel: 'llama-3.1-8b-instant',
+  });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Implement logic to get responses based on the question
-    setResponse1(`Response 1 for: "${question}"`);
-    setResponse2(`Response 2 for: "${question}"`);
+    if (!question.trim()) return;
+
+    setIsLoading(true);
+    setError(null);
+    
+    try {
+      const result = await askQuestion(question, models);
+      setResponses(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -39,37 +55,94 @@ export default function Home() {
                 required
               />
             </div>
+
+            {/* Model Selection */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label htmlFor="withContextModel" className="block text-sm font-medium text-gray-700 mb-2">
+                  Model for "With Context"
+                </label>
+                <select
+                  id="withContextModel"
+                  value={models.withContextModel}
+                  onChange={(e) => setModels(prev => ({ ...prev, withContextModel: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  {AVAILABLE_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="withoutContextModel" className="block text-sm font-medium text-gray-700 mb-2">
+                  Model for "Without Context"
+                </label>
+                <select
+                  id="withoutContextModel"
+                  value={models.withoutContextModel}
+                  onChange={(e) => setModels(prev => ({ ...prev, withoutContextModel: e.target.value }))}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  {AVAILABLE_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <button
               type="submit"
-              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200"
+              disabled={isLoading || !question.trim()}
+              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Get Responses
+              {isLoading ? 'Getting Responses...' : 'Get Responses'}
             </button>
           </form>
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-6">
+            <p className="text-red-800">{error}</p>
+          </div>
+        )}
+
         {/* Response Comparison */}
-        {(response1 || response2) && (
+        {responses && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Response 1 */}
+            {/* With Context Response */}
             <div className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex items-center mb-4">
-                <div className="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
-                <h2 className="text-lg font-semibold text-gray-900">Response A</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
+                  <h2 className="text-lg font-semibold text-gray-900">With Context</h2>
+                </div>
+                <span className="text-sm text-gray-500">
+                  {AVAILABLE_MODELS.find(m => m.id === models.withContextModel)?.name}
+                </span>
               </div>
               <div className="bg-gray-50 rounded-md p-4 min-h-[200px]">
-                <p className="text-gray-800 whitespace-pre-wrap">{response1}</p>
+                <p className="text-gray-800 whitespace-pre-wrap">{responses.withContext}</p>
               </div>
             </div>
 
-            {/* Response 2 */}
+            {/* Without Context Response */}
             <div className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex items-center mb-4">
-                <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
-                <h2 className="text-lg font-semibold text-gray-900">Response B</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
+                  <h2 className="text-lg font-semibold text-gray-900">Without Context</h2>
+                </div>
+                <span className="text-sm text-gray-500">
+                  {AVAILABLE_MODELS.find(m => m.id === models.withoutContextModel)?.name}
+                </span>
               </div>
               <div className="bg-gray-50 rounded-md p-4 min-h-[200px]">
-                <p className="text-gray-800 whitespace-pre-wrap">{response2}</p>
+                <p className="text-gray-800 whitespace-pre-wrap">{responses.withoutContext}</p>
               </div>
             </div>
           </div>
