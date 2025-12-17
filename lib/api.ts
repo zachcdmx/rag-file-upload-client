@@ -65,3 +65,20 @@ export async function askQuestion(
     throw new Error('Failed to fetch response. Please try again.');
   }
 }
+
+
+export async function fetchSuggestedQuestions(): Promise<string[]> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/suggest_questions`);
+    
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    const data: { questions: string[] } = await response.json();
+    return data.questions;
+  } catch (error) {
+    console.error('Error fetching suggested questions:', error);
+    return [];
+  }
+}

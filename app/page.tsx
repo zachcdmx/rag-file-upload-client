@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS } from '../lib/api';
+import { useEffect, useState } from 'react';
+import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS, fetchSuggestedQuestions } from '../lib/api';
 
 export default function Home() {
+  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
   const [question, setQuestion] = useState('');
   const [responses, setResponses] = useState<ComparisonResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -12,6 +13,22 @@ export default function Home() {
     withContextModel: 'llama-3.1-8b-instant',
     withoutContextModel: 'llama-3.1-8b-instant',
   });
+
+  useEffect(() => {
+    // Fetch suggested questions from a API endpoint
+    const loadSuggestedQuestions = async () => {
+      try {
+        const questions = await fetchSuggestedQuestions();
+        if(questions){
+          setSuggestedQuestions(questions || []);
+        }
+      } catch (error) {
+        console.error('Failed to fetch suggested questions:', error);
+      }
+    };
+
+    loadSuggestedQuestions();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,6 +62,21 @@ export default function Home() {
               <label htmlFor="question" className="block text-sm font-medium text-gray-700 mb-2">
                 Your Question
               </label>
+              { suggestedQuestions.length > 0 && (
+                <div className="mb-2">
+                  <span className="text-sm text-gray-500">Suggested: </span>
+                  {suggestedQuestions.map((sq, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => setQuestion(sq)}
+                      className="text-blue-600 hover:underline mr-2 text-sm"
+                    >
+                      {sq}
+                    </button>
+                  ))}
+                </div>
+              ) }
               <input
                 type="text"
                 id="question"
@@ -60,7 +92,7 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label htmlFor="withContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  Model for "With Context"
+                  Model for With Context
                 </label>
                 <select
                   id="withContextModel"
@@ -78,7 +110,7 @@ export default function Home() {
 
               <div>
                 <label htmlFor="withoutContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  Model for "Without Context"
+                  Model for Without Context
                 </label>
                 <select
                   id="withoutContextModel"
