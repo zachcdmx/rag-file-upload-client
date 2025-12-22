@@ -1,6 +1,6 @@
 import { init } from "next/dist/compiled/webpack/webpack";
 
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 // Utility function to ensure proper capitalization of labels
 export function capitalizeLabel(text: string): string {

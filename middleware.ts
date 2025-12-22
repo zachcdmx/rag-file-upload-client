@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const API_BASE_URL = 'http://localhost:8000'
+const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:8000'
 
 export async function middleware(request: NextRequest) {
   // Get token from cookies first
