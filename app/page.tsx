@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS, fetchSuggestedQuestions } from '../lib/api';
+import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS, fetchSuggestedQuestions, uploadFile, type UploadResponse, fetchLanguageStrings, type LanguageStrings, DEFAULT_LANGUAGE } from '../lib/api';
 
 export default function Home() {
   const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
@@ -13,22 +13,77 @@ export default function Home() {
     withContextModel: 'llama-3.1-8b-instant',
     withoutContextModel: 'llama-3.1-8b-instant',
   });
+  
+  // File upload state
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<string>('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [vectorStoreInfo, setVectorStoreInfo] = useState<{init_size: number; updated_size: number} | null>(null);
+  
+  // Language state
+  const [strings, setStrings] = useState<LanguageStrings>(DEFAULT_LANGUAGE);
+  const [isLoadingLanguage, setIsLoadingLanguage] = useState(true);
 
   useEffect(() => {
-    // Fetch suggested questions from a API endpoint
-    const loadSuggestedQuestions = async () => {
+    const loadAppData = async () => {
+      setIsLoadingLanguage(true);
+      
       try {
-        const questions = await fetchSuggestedQuestions();
-        if(questions){
+        // Load language strings and suggested questions in parallel
+        const [languageStrings, questions] = await Promise.all([
+          fetchLanguageStrings('en'), // You can make this dynamic later
+          fetchSuggestedQuestions()
+        ]);
+        
+        setStrings(languageStrings);
+        if (questions) {
           setSuggestedQuestions(questions || []);
         }
       } catch (error) {
-        console.error('Failed to fetch suggested questions:', error);
+        console.error('Failed to load app data:', error);
+        // Keep default language if API fails
+      } finally {
+        setIsLoadingLanguage(false);
       }
     };
 
-    loadSuggestedQuestions();
+    loadAppData();
   }, []);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUploadedFile(file);
+      setUploadStatus('');
+    }
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const handleFileUpload = async () => {
+    if (!uploadedFile) return;
+
+    setIsUploading(true);
+    setUploadStatus('');
+    setVectorStoreInfo(null);
+    
+    try {
+      const result = await uploadFile(uploadedFile, strings);
+      setVectorStoreInfo(result);
+      const sizeIncrease = result.updated_size - result.init_size;
+      setUploadStatus(`✅ ${strings.uploadSuccessMessage} ${formatFileSize(sizeIncrease)} to vector store.`);
+    } catch (err) {
+      setUploadStatus(`${strings.uploadErrorPrefix} ${err instanceof Error ? err.message : 'Upload failed'}`);
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,48 +106,115 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Response Comparison Tool</h1>
-          <p className="mt-2 text-gray-600">Ask a question and compare two different responses</p>
+          <h1 className="text-3xl font-bold text-gray-900">{strings.pageTitle}</h1>
+          <p className="mt-2 text-gray-600">{strings.pageSubtitle}</p>
         </div>
 
         {/* Question Form */}
         <div className="bg-white rounded-lg shadow-md p-6 mb-8">
           <form onSubmit={handleSubmit}>
             <div className="mb-4">
-              <label htmlFor="question" className="block text-sm font-medium text-gray-700 mb-2">
-                Your Question
+              <label htmlFor="question" className="block text-sm font-medium text-gray-900 mb-2">
+                {strings.questionLabel}
               </label>
-              { suggestedQuestions.length > 0 && (
-                <div className="mb-2">
-                  <span className="text-sm text-gray-500">Suggested: </span>
-                  {suggestedQuestions.map((sq, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => setQuestion(sq)}
-                      className="text-blue-600 hover:underline mr-2 text-sm"
-                    >
-                      {sq}
-                    </button>
-                  ))}
-                </div>
-              ) }
               <input
                 type="text"
                 id="question"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Enter your question here..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder={strings.questionPlaceholder}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-500"
                 required
               />
+              { suggestedQuestions.length > 0 && (
+                <div className="mt-3 p-3 bg-gray-50 rounded-md border">
+                  <div className="text-sm font-medium text-gray-900 mb-2">{strings.suggestedQuestionsLabel}</div>
+                  <div className="flex flex-wrap gap-2">
+                    {suggestedQuestions.map((sq, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => setQuestion(sq)}
+                        className="px-3 py-1 text-sm bg-white border border-gray-300 text-gray-800 rounded-md hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-colors duration-200"
+                      >
+                        {sq}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) }
+            </div>
+
+            {/* File Upload Section */}
+            <div className="mb-6 p-4 bg-gray-50 rounded-md border-2 border-dashed border-gray-300">
+              <div className="mb-4">
+                <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
+                  {strings.uploadLabel}
+                </label>
+                <input
+                  type="file"
+                  id="file-upload"
+                  accept=".txt"
+                  onChange={handleFileChange}
+                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+              </div>
+              
+              {uploadedFile && (
+                <div className="mb-3">
+                  <div className="flex items-center justify-between p-3 bg-white rounded border">
+                    <div className="flex items-center">
+                      <span className="text-gray-600 text-sm">📄 {uploadedFile.name}</span>
+                      <span className="text-gray-400 text-xs ml-2">
+                        ({(uploadedFile.size / 1024).toFixed(1)} KB)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleFileUpload}
+                      disabled={isUploading}
+                      className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isUploading ? strings.uploadingText : strings.uploadButton}
+                    </button>
+                  </div>
+                </div>
+              )}
+              
+              {uploadStatus && (
+                <div className="text-sm p-2 rounded bg-white border">
+                  {uploadStatus}
+                </div>
+              )}
+              
+              {vectorStoreInfo && (
+                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                  <div className="flex items-center mb-2">
+                    <span className="text-blue-800 font-medium text-sm">📊 Vector Store Stats</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="bg-white p-2 rounded border">
+                      <div className="text-gray-600 text-xs uppercase tracking-wide">Initial Size</div>
+                      <div className="text-gray-900 font-semibold">{formatFileSize(vectorStoreInfo.init_size)}</div>
+                    </div>
+                    <div className="bg-white p-2 rounded border">
+                      <div className="text-gray-600 text-xs uppercase tracking-wide">Current Size</div>
+                      <div className="text-gray-900 font-semibold">{formatFileSize(vectorStoreInfo.updated_size)}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 text-xs text-blue-700">
+                    Added: {formatFileSize(vectorStoreInfo.updated_size - vectorStoreInfo.init_size)} 
+                    ({((vectorStoreInfo.updated_size - vectorStoreInfo.init_size) / vectorStoreInfo.init_size * 100).toFixed(1)}% increase)
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Model Selection */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <div>
                 <label htmlFor="withContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  Model for With Context
+                  {strings.withContextModelLabel}
                 </label>
                 <select
                   id="withContextModel"
@@ -110,7 +232,7 @@ export default function Home() {
 
               <div>
                 <label htmlFor="withoutContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  Model for Without Context
+                  {strings.withoutContextModelLabel}
                 </label>
                 <select
                   id="withoutContextModel"
@@ -131,7 +253,7 @@ export default function Home() {
               disabled={isLoading || !question.trim()}
               className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isLoading ? 'Getting Responses...' : 'Get Responses'}
+              {isLoading ? strings.submitButtonLoading : strings.submitButton}
             </button>
           </form>
         </div>
@@ -151,7 +273,7 @@ export default function Home() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
                   <div className="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
-                  <h2 className="text-lg font-semibold text-gray-900">With Context</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">{strings.withContextHeader}</h2>
                 </div>
                 <span className="text-sm text-gray-500">
                   {AVAILABLE_MODELS.find(m => m.id === models.withContextModel)?.name}
@@ -167,7 +289,7 @@ export default function Home() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
                   <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
-                  <h2 className="text-lg font-semibold text-gray-900">Without Context</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">{strings.withoutContextHeader}</h2>
                 </div>
                 <span className="text-sm text-gray-500">
                   {AVAILABLE_MODELS.find(m => m.id === models.withoutContextModel)?.name}
