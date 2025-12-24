@@ -13,9 +13,9 @@ export async function middleware(request: NextRequest) {
     token = request.nextUrl.searchParams.get('access_token') || undefined
   }
   
-  // If no token at all, redirect to sorry page
+  // If no token at all, redirect to home page
   if (!token) {
-    return NextResponse.redirect(new URL('/sorry', request.url))
+    return NextResponse.redirect(new URL('/home', request.url))
   }
   
   try {
@@ -23,8 +23,8 @@ export async function middleware(request: NextRequest) {
     const response = await fetch(`${API_BASE_URL}/verify_magic_link/${token}`)
     
     if (!response.ok) {
-      // Token is invalid, redirect to sorry page
-      return NextResponse.redirect(new URL('/sorry', request.url))
+      // Token is invalid, redirect to home page
+      return NextResponse.redirect(new URL('/home', request.url))
     }
     
     // Token is valid - if it came from URL, save to cookie and redirect to clean URL
@@ -43,14 +43,14 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next()
   } catch (error) {
     console.error('Auth verification failed:', error)
-    // On error, redirect to sorry page
-    return NextResponse.redirect(new URL('/sorry', request.url))
+    // On error, redirect to home page
+    return NextResponse.redirect(new URL('/home', request.url))
   }
 }
 
 export const config = {
   matcher: [
-    // Protect all routes except static files and the sorry page
-    '/((?!_next/static|_next/image|favicon.ico|sorry).*)',
+    // Protect all routes except static files and the home page
+    '/((?!_next/static|_next/image|favicon.ico|home).*)',
   ]
 }

@@ -16,9 +16,10 @@ export default function Home() {
   
   // File upload state
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [uploadStatus, setUploadStatus] = useState<string>('');
+  const [uploadStatus, setUploadStatus] = useState<string>('');  
   const [isUploading, setIsUploading] = useState(false);
   const [vectorStoreInfo, setVectorStoreInfo] = useState<{init_size: number; updated_size: number} | null>(null);
+  const [includeContext, setIncludeContext] = useState(true);
   
   // Language state
   const [strings, setStrings] = useState<LanguageStrings>(DEFAULT_LANGUAGE);
@@ -29,13 +30,14 @@ export default function Home() {
       setIsLoadingLanguage(true);
       
       try {
-        // Load language strings and suggested questions in parallel
-        const [languageStrings, questions] = await Promise.all([
-          fetchLanguageStrings('en'), // You can make this dynamic later
+        // Use default language strings - backend loading disabled to save tokens
+        // Load suggested questions but keep language strings local
+        const [, questions] = await Promise.all([
+          Promise.resolve(DEFAULT_LANGUAGE),
           fetchSuggestedQuestions()
         ]);
         
-        setStrings(languageStrings);
+        setStrings(DEFAULT_LANGUAGE);
         if (questions) {
           setSuggestedQuestions(questions || []);
         }
@@ -93,7 +95,7 @@ export default function Home() {
     setError(null);
     
     try {
-      const result = await askQuestion(question, models);
+      const result = await askQuestion(question, models, includeContext);
       setResponses(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -145,19 +147,33 @@ export default function Home() {
               ) }
             </div>
 
-            {/* File Upload Section */}
+            {/* File Upload Section - TEMPORARILY COMMENTED OUT
             <div className="mb-6 p-4 bg-gray-50 rounded-md border-2 border-dashed border-gray-300">
-              <div className="mb-4">
-                <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
-                  {strings.uploadLabel}
-                </label>
-                <input
-                  type="file"
-                  id="file-upload"
-                  accept=".txt"
-                  onChange={handleFileChange}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1">
+                  <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
+                    {strings.uploadLabel}
+                  </label>
+                  <input
+                    type="file"
+                    id="file-upload"
+                    accept=".txt"
+                    onChange={handleFileChange}
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  />
+                </div>
+                <div className="ml-4 flex items-center">
+                  <input
+                    type="checkbox"
+                    id="include-context"
+                    checked={includeContext}
+                    onChange={(e) => setIncludeContext(e.target.checked)}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  />
+                  <label htmlFor="include-context" className="ml-2 text-sm font-medium text-gray-900">
+                    Include Context
+                  </label>
+                </div>
               </div>
               
               {uploadedFile && (
@@ -209,6 +225,7 @@ export default function Home() {
                 </div>
               )}
             </div>
+            */}
 
             {/* Model Selection */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">

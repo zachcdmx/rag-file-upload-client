@@ -41,16 +41,8 @@ export function processLanguageStrings(strings: LanguageStrings): LanguageString
 }
 
 export interface ApiResponse {
-  with_context: {
-    kwargs: {
-      content: string;
-    };
-  };
-  without_context: {
-    kwargs: {
-      content: string;
-    };
-  };
+  model_1_res: string;
+  model_2_res: string;
 }
 
 export interface ComparisonResponse {
@@ -109,26 +101,22 @@ export interface LanguageStrings {
 // Common Groq models based on what we saw in the API response
 export const AVAILABLE_MODELS = [
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant' },
-  { id: 'llama-3.1-70b-versatile', name: 'Llama 3.1 70B Versatile' },
-  { id: 'llama-3.2-1b-preview', name: 'Llama 3.2 1B Preview' },
-  { id: 'llama-3.2-3b-preview', name: 'Llama 3.2 3B Preview' },
-  { id: 'mixtral-8x7b-32768', name: 'Mixtral 8x7B' },
-  { id: 'gemma-7b-it', name: 'Gemma 7B IT' },
-  { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B' },
+  { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile' },
 ] as const;
 
 export async function askQuestion(
   question: string, 
-  models?: ModelSelection
+  models?: ModelSelection,
+  withContext: boolean = true
 ): Promise<ComparisonResponse> {
   try {
     const encodedQuestion = encodeURIComponent(question);
-    let url = `${API_BASE_URL}/ask?q=${encodedQuestion}`;
+    let url = `${API_BASE_URL}/ask?q=${encodedQuestion}&with_context=${withContext}`;
     
     // Add model parameters if provided
     if (models) {
-      url += `&with_context_model=${encodeURIComponent(models.withContextModel)}`;
-      url += `&without_context_model=${encodeURIComponent(models.withoutContextModel)}`;
+      url += `&model_1=${encodeURIComponent(models.withContextModel)}`;
+      url += `&model_2=${encodeURIComponent(models.withoutContextModel)}`;
     }
     
     const response = await fetch(url);
@@ -140,8 +128,8 @@ export async function askQuestion(
     const data: ApiResponse = await response.json();
     
     return {
-      withContext: data.with_context.kwargs.content,
-      withoutContext: data.without_context.kwargs.content,
+      withContext: data.model_1_res,
+      withoutContext: data.model_2_res,
     };
   } catch (error) {
     console.error('Error fetching question response:', error);
