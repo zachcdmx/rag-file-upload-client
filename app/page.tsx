@@ -1,323 +1,163 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { askQuestion, type ComparisonResponse, type ModelSelection, AVAILABLE_MODELS, fetchSuggestedQuestions, uploadFile, type UploadResponse, fetchLanguageStrings, type LanguageStrings, DEFAULT_LANGUAGE } from '../lib/api';
+import { useState } from 'react';
 
-export default function Home() {
-  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
-  const [question, setQuestion] = useState('');
-  const [responses, setResponses] = useState<ComparisonResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [models, setModels] = useState<ModelSelection>({
-    withContextModel: 'llama-3.1-8b-instant',
-    withoutContextModel: 'llama-3.1-8b-instant',
-  });
-  
-  // File upload state
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [uploadStatus, setUploadStatus] = useState<string>('');  
-  const [isUploading, setIsUploading] = useState(false);
-  const [vectorStoreInfo, setVectorStoreInfo] = useState<{init_size: number; updated_size: number} | null>(null);
-  const [includeContext, setIncludeContext] = useState(true);
-  
-  // Language state
-  const [strings, setStrings] = useState<LanguageStrings>(DEFAULT_LANGUAGE);
-  const [isLoadingLanguage, setIsLoadingLanguage] = useState(true);
+export default function ResumePage() {
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    const loadAppData = async () => {
-      setIsLoadingLanguage(true);
-      
-      try {
-        // Use default language strings - backend loading disabled to save tokens
-        // Load suggested questions but keep language strings local
-        const [, questions] = await Promise.all([
-          Promise.resolve(DEFAULT_LANGUAGE),
-          fetchSuggestedQuestions()
-        ]);
-        
-        setStrings(DEFAULT_LANGUAGE);
-        if (questions) {
-          setSuggestedQuestions(questions || []);
-        }
-      } catch (error) {
-        console.error('Failed to load app data:', error);
-        // Keep default language if API fails
-      } finally {
-        setIsLoadingLanguage(false);
-      }
-    };
-
-    loadAppData();
-  }, []);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setUploadStatus('');
+  const toggleSection = (section: string) => {
+    const newExpanded = new Set(expandedSections);
+    if (newExpanded.has(section)) {
+      newExpanded.delete(section);
+    } else {
+      newExpanded.add(section);
     }
+    setExpandedSections(newExpanded);
   };
 
-  const formatFileSize = (bytes: number): string => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
+  const experiences = [
+    {
+      id: 'dow-jones',
+      title: 'Dow Jones — Software Engineer (SEO & Paywall)',
+      period: '2024 – Present',
+      content: `I work on internal SEO tooling for The Wall Street Journal, helping improve search visibility and editorial workflows. A big part of my role is turning loosely defined editorial requests into concrete engineering requirements that teams can actually build against.
 
-  const handleFileUpload = async () => {
-    if (!uploadedFile) return;
+Previously, I contributed to WSJ and MarketWatch paywall logic and subscription access systems. I work closely with editorial, product, and platform teams as part of ongoing digital publishing modernization efforts.`
+    },
+    {
+      id: 'wbd',
+      title: 'Warner Bros. Discovery — Software Engineer',
+      period: '2023 – 2024',
+      content: `I supported CI/CD and deployment workflows for large, multi-region monorepos powering Discovery+ and other WBD streaming platforms. I also built internal Appium 2.0 wrappers that made it easier for QA teams to test OTT and device-based applications.
 
-    setIsUploading(true);
-    setUploadStatus('');
-    setVectorStoreInfo(null);
-    
-    try {
-      const result = await uploadFile(uploadedFile, strings);
-      setVectorStoreInfo(result);
-      const sizeIncrease = result.updated_size - result.init_size;
-      setUploadStatus(`✅ ${strings.uploadSuccessMessage} ${formatFileSize(sizeIncrease)} to vector store.`);
-    } catch (err) {
-      setUploadStatus(`${strings.uploadErrorPrefix} ${err instanceof Error ? err.message : 'Upload failed'}`);
-    } finally {
-      setIsUploading(false);
+This work happened during the Discovery → WBD merger, which meant close collaboration across platform, QA, and product teams while keeping systems stable and shipping.`
+    },
+    {
+      id: 'dmn',
+      title: 'Dallas Morning News — Backend / Infrastructure Engineer',
+      period: '2023',
+      content: `I built a serverless analytics pipeline (webhooks → Lambda → Grafana) for ArcXP content events, giving the newsroom clear visibility into publishing activity.
+
+This involved designing ingestion, processing, and structured logging flows based on real editorial and audience needs, and working closely with newsroom and product stakeholders to make sure the data actually answered useful questions.`
+    },
+    {
+      id: 'coops',
+      title: 'Les Coops (French-Canadian Newspaper) — API Developer',
+      period: '2019 – 2020',
+      content: `I built Node.js APIs for the paper's CMS and publishing platform, integrating with ArcXP services. The focus was on supporting digital newsroom workflows and modernizing editorial tooling while collaborating with distributed teams across Canada and LATAM.`
+    },
+    {
+      id: 'startup',
+      title: 'Startup (Mexico City) — Full-Stack Engineer',
+      period: '2021 – 2022',
+      content: `I helped rebuild a live trivia application from Ruby on Rails to Node.js, leading backend development and AWS infrastructure work. I implemented real-time functionality with WebSockets and designed CI/CD pipelines end to end.
+
+In a small startup environment, I often acted as the bridge between business goals and engineering execution, reducing confusion and rework.`
     }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!question.trim()) return;
-
-    setIsLoading(true);
-    setError(null);
-    
-    try {
-      const result = await askQuestion(question, models, includeContext);
-      setResponses(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">{strings.pageTitle}</h1>
-          <p className="mt-2 text-gray-600">{strings.pageSubtitle}</p>
-        </div>
+    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="bg-white shadow-lg rounded-lg overflow-hidden">
+          {/* Header */}
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-8 py-6 text-white">
+            <h1 className="text-3xl font-bold">Zach Irlbeck</h1>
+            <p className="text-blue-100 text-lg mt-2">Backend / Platform Engineer — Media Tech & Digital Publishing</p>
+          </div>
 
-        {/* Question Form */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label htmlFor="question" className="block text-sm font-medium text-gray-900 mb-2">
-                {strings.questionLabel}
-              </label>
-              <input
-                type="text"
-                id="question"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder={strings.questionPlaceholder}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 placeholder-gray-500"
-                required
-              />
-              { suggestedQuestions.length > 0 && (
-                <div className="mt-3 p-3 bg-gray-50 rounded-md border">
-                  <div className="text-sm font-medium text-gray-900 mb-2">{strings.suggestedQuestionsLabel}</div>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestedQuestions.map((sq, index) => (
-                      <button
-                        key={index}
-                        type="button"
-                        onClick={() => setQuestion(sq)}
-                        className="px-3 py-1 text-sm bg-white border border-gray-300 text-gray-800 rounded-md hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 transition-colors duration-200"
-                      >
-                        {sq}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) }
-            </div>
+          <div className="p-8">
+            {/* About Me */}
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 mb-4">About Me</h2>
+              <p className="text-gray-700 leading-relaxed">
+                I'm a backend-focused software engineer with 5+ years of experience building APIs, serverless systems, and deployment pipelines for large media organizations. Most of my work lives at the intersection of engineering, editorial, and product — translating real newsroom and business needs into reliable, understandable systems.
+              </p>
+              <p className="text-gray-700 leading-relaxed mt-4">
+                I've worked with teams at Dow Jones (WSJ), Dallas Morning News, Warner Bros. Discovery, and ArcXP-powered newsrooms, helping modernize publishing platforms, paywalls, SEO tooling, and analytics pipelines. I'm known for being calm under ambiguity, communicating clearly, and getting things shipped.
+              </p>
+            </section>
 
-            {/* File Upload Section - TEMPORARILY COMMENTED OUT
-            <div className="mb-6 p-4 bg-gray-50 rounded-md border-2 border-dashed border-gray-300">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <label htmlFor="file-upload" className="block text-sm font-medium text-gray-700 mb-2">
-                    {strings.uploadLabel}
-                  </label>
-                  <input
-                    type="file"
-                    id="file-upload"
-                    accept=".txt"
-                    onChange={handleFileChange}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
+            {/* What I Work With */}
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 mb-4">What I Work With</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">Languages & Frameworks</h3>
+                  <p className="text-gray-700 text-sm">Node.js, TypeScript, Express</p>
                 </div>
-                <div className="ml-4 flex items-center">
-                  <input
-                    type="checkbox"
-                    id="include-context"
-                    checked={includeContext}
-                    onChange={(e) => setIncludeContext(e.target.checked)}
-                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                  />
-                  <label htmlFor="include-context" className="ml-2 text-sm font-medium text-gray-900">
-                    Include Context
-                  </label>
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">Cloud & Infra</h3>
+                  <p className="text-gray-700 text-sm">AWS (Lambda, S3, API Gateway, CloudWatch), Docker, ECR</p>
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">CI/CD</h3>
+                  <p className="text-gray-700 text-sm">GitHub Actions, Jenkins</p>
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">Observability</h3>
+                  <p className="text-gray-700 text-sm">Grafana, BetterStack</p>
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">Frontend (when needed)</h3>
+                  <p className="text-gray-700 text-sm">React, Next.js</p>
+                </div>
+                <div>
+                  <h3 className="font-medium text-gray-900 mb-2">Publishing Tech</h3>
+                  <p className="text-gray-700 text-sm">ArcXP, paywalls, SEO tooling</p>
                 </div>
               </div>
-              
-              {uploadedFile && (
-                <div className="mb-3">
-                  <div className="flex items-center justify-between p-3 bg-white rounded border">
-                    <div className="flex items-center">
-                      <span className="text-gray-600 text-sm">📄 {uploadedFile.name}</span>
-                      <span className="text-gray-400 text-xs ml-2">
-                        ({(uploadedFile.size / 1024).toFixed(1)} KB)
-                      </span>
-                    </div>
+            </section>
+
+            {/* Experience */}
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 mb-6">Experience</h2>
+              <div className="space-y-4">
+                {experiences.map((exp) => (
+                  <div key={exp.id} className="border border-gray-200 rounded-lg">
                     <button
-                      type="button"
-                      onClick={handleFileUpload}
-                      disabled={isUploading}
-                      className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      onClick={() => toggleSection(exp.id)}
+                      className="w-full px-6 py-4 text-left hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-inset"
                     >
-                      {isUploading ? strings.uploadingText : strings.uploadButton}
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <h3 className="text-lg font-medium text-gray-900">{exp.title}</h3>
+                          <p className="text-sm text-gray-600 mt-1">{exp.period}</p>
+                        </div>
+                        <div className="text-gray-400">
+                          {expandedSections.has(exp.id) ? '−' : '+'}
+                        </div>
+                      </div>
                     </button>
+                    {expandedSections.has(exp.id) && (
+                      <div className="px-6 pb-4">
+                        <div className="pt-4 border-t border-gray-100">
+                          {exp.content.split('\n\n').map((paragraph, idx) => (
+                            <p key={idx} className="text-gray-700 leading-relaxed mb-3 last:mb-0">
+                              {paragraph}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
-              
-              {uploadStatus && (
-                <div className="text-sm p-2 rounded bg-white border">
-                  {uploadStatus}
-                </div>
-              )}
-              
-              {vectorStoreInfo && (
-                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                  <div className="flex items-center mb-2">
-                    <span className="text-blue-800 font-medium text-sm">📊 Vector Store Stats</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div className="bg-white p-2 rounded border">
-                      <div className="text-gray-600 text-xs uppercase tracking-wide">Initial Size</div>
-                      <div className="text-gray-900 font-semibold">{formatFileSize(vectorStoreInfo.init_size)}</div>
-                    </div>
-                    <div className="bg-white p-2 rounded border">
-                      <div className="text-gray-600 text-xs uppercase tracking-wide">Current Size</div>
-                      <div className="text-gray-900 font-semibold">{formatFileSize(vectorStoreInfo.updated_size)}</div>
-                    </div>
-                  </div>
-                  <div className="mt-2 text-xs text-blue-700">
-                    Added: {formatFileSize(vectorStoreInfo.updated_size - vectorStoreInfo.init_size)} 
-                    ({((vectorStoreInfo.updated_size - vectorStoreInfo.init_size) / vectorStoreInfo.init_size * 100).toFixed(1)}% increase)
-                  </div>
-                </div>
-              )}
-            </div>
-            */}
-
-            {/* Model Selection */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label htmlFor="withContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  {strings.withContextModelLabel}
-                </label>
-                <select
-                  id="withContextModel"
-                  value={models.withContextModel}
-                  onChange={(e) => setModels(prev => ({ ...prev, withContextModel: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  {AVAILABLE_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
+                ))}
               </div>
+            </section>
 
-              <div>
-                <label htmlFor="withoutContextModel" className="block text-sm font-medium text-gray-700 mb-2">
-                  {strings.withoutContextModelLabel}
-                </label>
-                <select
-                  id="withoutContextModel"
-                  value={models.withoutContextModel}
-                  onChange={(e) => setModels(prev => ({ ...prev, withoutContextModel: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                >
-                  {AVAILABLE_MODELS.map((model) => (
-                    <option key={model.id} value={model.id}>
-                      {model.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={isLoading || !question.trim()}
-              className="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? strings.submitButtonLoading : strings.submitButton}
-            </button>
-          </form>
+            {/* Project Highlights */}
+            <section className="mb-8">
+              <h2 className="text-2xl font-semibold text-gray-900 mb-4">Project Highlights</h2>
+              <ul className="list-disc list-inside space-y-2 text-gray-700">
+                <li>Internal SEO tooling for WSJ editorial teams</li>
+                <li>Paywall and subscription logic for WSJ and MarketWatch</li>
+                <li>ArcXP content ingestion and analytics pipelines for multiple newsrooms</li>
+                <li>S3 → Lambda → ArcXP serverless image and content processing</li>
+                <li>High-availability CI/CD systems for WBD streaming infrastructure</li>
+              </ul>
+            </section>
+          </div>
         </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-6">
-            <p className="text-red-800">{error}</p>
-          </div>
-        )}
-
-        {/* Response Comparison */}
-        {responses && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* With Context Response */}
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-3 h-3 bg-blue-500 rounded-full mr-2"></div>
-                  <h2 className="text-lg font-semibold text-gray-900">{strings.withContextHeader}</h2>
-                </div>
-                <span className="text-sm text-gray-500">
-                  {AVAILABLE_MODELS.find(m => m.id === models.withContextModel)?.name}
-                </span>
-              </div>
-              <div className="bg-gray-50 rounded-md p-4 min-h-[200px]">
-                <p className="text-gray-800 whitespace-pre-wrap">{responses.withContext}</p>
-              </div>
-            </div>
-
-            {/* Without Context Response */}
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
-                  <h2 className="text-lg font-semibold text-gray-900">{strings.withoutContextHeader}</h2>
-                </div>
-                <span className="text-sm text-gray-500">
-                  {AVAILABLE_MODELS.find(m => m.id === models.withoutContextModel)?.name}
-                </span>
-              </div>
-              <div className="bg-gray-50 rounded-md p-4 min-h-[200px]">
-                <p className="text-gray-800 whitespace-pre-wrap">{responses.withoutContext}</p>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

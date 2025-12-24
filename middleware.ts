@@ -15,7 +15,7 @@ export async function middleware(request: NextRequest) {
   
   // If no token at all, redirect to home page
   if (!token) {
-    return NextResponse.redirect(new URL('/home', request.url))
+    return NextResponse.redirect(new URL('/', request.url))
   }
   
   try {
@@ -24,7 +24,7 @@ export async function middleware(request: NextRequest) {
     
     if (!response.ok) {
       // Token is invalid, redirect to home page
-      return NextResponse.redirect(new URL('/home', request.url))
+      return NextResponse.redirect(new URL('/', request.url))
     }
     
     // Token is valid - if it came from URL, save to cookie and redirect to clean URL
@@ -44,13 +44,13 @@ export async function middleware(request: NextRequest) {
   } catch (error) {
     console.error('Auth verification failed:', error)
     // On error, redirect to home page
-    return NextResponse.redirect(new URL('/home', request.url))
+    return NextResponse.redirect(new URL('/', request.url))
   }
 }
 
 export const config = {
   matcher: [
-    // Protect all routes except static files and the home page
-    '/((?!_next/static|_next/image|favicon.ico|home).*)',
+    // Only protect the model-duel route
+    '/model-duel/:path*',
   ]
 }
